@@ -1,0 +1,16 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-label="Edicion limitada">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="60%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#facc15" />
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="500" fill="url(#bg)" />
+  <rect x="80" y="70" width="1440" height="360" rx="32" fill="#0f172a" opacity="0.55" />
+  <g fill="#f8fafc" font-family="Arial, Helvetica, sans-serif">
+    <text x="140" y="210" font-size="40" font-weight="700">Edicion limitada</text>
+    <text x="140" y="270" font-size="22" opacity="0.9">Beneficios exclusivos para clientes</text>
+    <text x="140" y="330" font-size="16" opacity="0.75">mid-comercio • seleccion curada</text>
+  </g>
+</svg>
