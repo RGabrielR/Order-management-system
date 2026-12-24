@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/src/features/auth/context/use-auth";
 import { cn } from "@/src/shared/lib/utils";
+import { DemoBanner } from "@/src/shared/ui/demo-banner";
 
 const items = [
   { href: "/", label: "Vista general" },
@@ -12,6 +13,7 @@ const items = [
   { href: "/orders/new", label: "Crear orden" },
   { href: "/orders", label: "Ordenes" },
   { href: "/notifications", label: "Notificaciones" },
+  { href: "/lab", label: "Pruebas de consistencia" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -39,6 +41,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </header>
+
+      <DemoBanner />
 
       <div className="app-grid">
         <nav className="left-nav">

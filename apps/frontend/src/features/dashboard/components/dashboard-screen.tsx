@@ -33,7 +33,7 @@ export function DashboardScreen() {
   return (
     <section>
       <h2>Vista general</h2>
-      <p className="subtitle">Resumen operativo conectado al backend OMS.</p>
+      <p className="subtitle">Resumen operativo de productos, órdenes y eventos.</p>
 
       <div className="kpi-grid">
         <article className="kpi-card">

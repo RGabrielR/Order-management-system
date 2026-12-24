@@ -381,3 +381,60 @@ button:disabled {
     align-items: stretch;
   }
 }
+
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 16px 22px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.88rem;
+}
+
+.demo-banner p {
+  margin: 0;
+}
+
+.demo-banner a {
+  color: var(--brand);
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.lab-card {
+  display: grid;
+  gap: 12px;
+}
+
+.lab-card p {
+  margin: 0;
+}
+
+.lab-results {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-results li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.lab-results li > :first-child {
+  flex: none;
+}

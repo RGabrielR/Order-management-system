@@ -1,0 +1,11 @@
+// Demo estática: no hay Worker, así que ningún pedido ejecuta código ni consume cuota de cómputo.
+{
+  "name": "oms-demo",
+  "workers_dev": false,
+  "routes": [{ "pattern": "oms.gabrielalabi.site", "custom_domain": true }],
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
