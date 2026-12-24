@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { login, me } from "@/src/features/auth/service/auth-service";
 import { useAuth } from "@/src/features/auth/context/use-auth";
 import { toast } from "sonner";
+import { isDemoMode } from "@/src/shared/lib/api/demo/demo-mode";
 import { sessionStore } from "@/src/shared/session/session-store";
 
 const loginSchema = z.object({
@@ -59,6 +60,25 @@ export function LoginForm() {
       setSubmitting(false);
     }
   });
+
+  if (isDemoMode) {
+    return (
+      <div className="panel-form">
+        <h1>Midas Commerce OMS</h1>
+        <p>
+          Gestión de órdenes con reserva de stock e idempotencia. Es una demo: funciona en tu
+          navegador, con datos de ejemplo que solo ves vos.
+        </p>
+        <button
+          type="button"
+          disabled={authMutation.isPending}
+          onClick={() => authMutation.mutate({ username: "invitado", password: "demo-session" })}
+        >
+          {authMutation.isPending ? "Entrando..." : "Entrar a la demo"}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form className="panel-form" onSubmit={onSubmit}>
