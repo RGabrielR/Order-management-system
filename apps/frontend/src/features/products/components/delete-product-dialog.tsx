@@ -1,6 +1,7 @@
 "use client";
 
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { Trash2 } from "lucide-react";
 
 type DeleteProductDialogProps = {
   productName: string;
@@ -16,25 +17,25 @@ export function DeleteProductDialog({
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger asChild>
-        <button type="button">Eliminar</button>
+        <button type="button" className="btn icon" aria-label={`Eliminar ${productName}`} title="Eliminar"><Trash2 aria-hidden="true" /></button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="alert-overlay" />
-        <AlertDialog.Content className="alert-content">
-          <AlertDialog.Title>Confirmar eliminacion</AlertDialog.Title>
+        <AlertDialog.Overlay className="overlay" />
+        <AlertDialog.Content className="dialog">
+          <AlertDialog.Title>¿Eliminar este producto?</AlertDialog.Title>
           <AlertDialog.Description>
-            Se desactivara el producto <strong>{productName}</strong> (soft delete).
+            {productName} deja de aparecer en el catálogo. Las órdenes que ya lo incluyen no cambian.
           </AlertDialog.Description>
-          <div className="alert-actions">
+          <div className="dialog-actions">
             <AlertDialog.Cancel asChild>
-              <button type="button" className="secondary-btn">
+              <button type="button" className="btn quiet">
                 Cancelar
               </button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
               <button
                 type="button"
-                className="danger-btn"
+                className="btn danger"
                 disabled={isPending}
                 onClick={onConfirm}
               >

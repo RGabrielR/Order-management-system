@@ -11,8 +11,7 @@ import { NotificationType } from "@/src/features/notifications/types/notificatio
 import { getNotificationDescription } from "@/src/features/notifications/utils/notification-descriptions";
 import { getNotificationLabel } from "@/src/features/notifications/constants/notification-labels";
 import { buildNotificationTransitions } from "@/src/features/notifications/utils/notification-transition";
-import { formatDate } from "@/src/shared/lib/format";
-import { toast } from "sonner";
+import { formatAgo } from "@/src/shared/lib/format";
 
 export function NotificationsScreen() {
   const queryClient = useQueryClient();
@@ -28,15 +27,13 @@ export function NotificationsScreen() {
   const markOneMutation = useMutation({
     mutationFn: (notificationId: string) => markNotificationAsRead(notificationId),
     onSuccess: () => {
-      toast.success("Notificacion marcada como leida");
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => markAllNotificationsAsRead(),
-    onSuccess: (result) => {
-      toast.success(`Notificaciones marcadas: ${result.updatedCount}`);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
@@ -57,68 +54,46 @@ export function NotificationsScreen() {
   }, [query.data, readFilter, typeFilter]);
 
   return (
-    <section>
-      <h2>Notificaciones</h2>
-      <p className="subtitle">Actualizacion automatica cada 20 segundos.</p>
+    <>
+      <header className="page-head">
+        <h1>Actividad</h1>
+        <button type="button" className="btn quiet" disabled={markAllMutation.isPending || unreadCount === 0} onClick={() => markAllMutation.mutate()}>
+          {unreadCount ? `Marcar ${unreadCount} como leídas` : "Todo leído"}
+        </button>
+      </header>
 
-      <div className="filter-row">
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)}>
-          <option value="all">Todos los tipos</option>
-          <option value={NotificationType.ORDER_CREATED}>
-            {getNotificationLabel(NotificationType.ORDER_CREATED)}
-          </option>
-          <option value={NotificationType.ORDER_STATUS_CHANGED}>
-            {getNotificationLabel(NotificationType.ORDER_STATUS_CHANGED)}
-          </option>
+      <div className="toolbar">
+        <select aria-label="Tipo de evento" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)}>
+          <option value="all">Todos los eventos</option>
+          {Object.values(NotificationType).map((type) => (
+            <option key={type} value={type}>{getNotificationLabel(type)}</option>
+          ))}
         </select>
-        <select value={readFilter} onChange={(event) => setReadFilter(event.target.value as typeof readFilter)}>
-          <option value="all">Todos</option>
-          <option value="read">Leidas</option>
-          <option value="unread">No leidas</option>
+        <select aria-label="Lectura" value={readFilter} onChange={(event) => setReadFilter(event.target.value as typeof readFilter)}>
+          <option value="all">Leídos y sin leer</option>
+          <option value="unread">Sin leer</option>
+          <option value="read">Leídos</option>
         </select>
       </div>
 
-      <div className="panel-card">
-        <div className="notifications-actions-row">
-          <p>Sin leer: {unreadCount}</p>
-          <button
-            type="button"
-            className="secondary-btn"
-            disabled={markAllMutation.isPending || unreadCount === 0}
-            onClick={() => markAllMutation.mutate()}
-          >
-            {markAllMutation.isPending ? "Marcando..." : "Marcar todas como leidas"}
-          </button>
-        </div>
-        {query.isLoading ? <p>Cargando...</p> : null}
-        <ul className="simple-list">
+      <section className="card">
+        {query.isSuccess && visible.length === 0 ? <p className="empty">No hay eventos con ese filtro.</p> : null}
+        <ul className="rows">
           {visible.map(({ item, transition }) => (
-            <li key={item.id}>
-              <div>
-                <p>
-                  <strong>{getNotificationLabel(item.type)}</strong>
-                </p>
-                <p>{getNotificationDescription(item.type, item.payload, transition)}</p>
-                <p>{formatDate(item.createdAt)}</p>
+            <li key={item.id} className={item.isRead ? "read" : "unread"}>
+              <div className="grow">
+                <b>{getNotificationDescription(item.type, item.payload, transition)}</b>
+                <small>{formatAgo(item.createdAt)}</small>
               </div>
-              <div className="notifications-item-actions">
-                <span>{item.isRead ? "Leida" : "Pendiente"}</span>
-                {!item.isRead ? (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    disabled={markOneMutation.isPending}
-                    onClick={() => markOneMutation.mutate(item.id)}
-                  >
-                    Marcar como leida
-                  </button>
-                ) : null}
-              </div>
+              {item.isRead ? null : (
+                <button type="button" className="btn quiet small" disabled={markOneMutation.isPending} onClick={() => markOneMutation.mutate(item.id)}>
+                  Marcar leída
+                </button>
+              )}
             </li>
           ))}
         </ul>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
-

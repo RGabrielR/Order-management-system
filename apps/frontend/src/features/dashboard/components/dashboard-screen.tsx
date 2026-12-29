@@ -1,79 +1,99 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { fetchProducts } from "@/src/features/products/service/products-service";
-import { fetchNotifications } from "@/src/features/notifications/service/notifications-service";
-import { fetchOrders } from "@/src/features/orders/service/orders-service";
-import { getNotificationDescription } from "@/src/features/notifications/utils/notification-descriptions";
-import { getNotificationLabel } from "@/src/features/notifications/constants/notification-labels";
-import { buildNotificationTransitions } from "@/src/features/notifications/utils/notification-transition";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { OrderItems } from "@/src/features/orders/components/order-items";
+import { isOverdue, ReservationClock } from "@/src/features/orders/components/reservation-clock";
+import { useNow, useOrderAction, useOrders } from "@/src/features/orders/hooks";
+import { ProductImage } from "@/src/features/products/components/product-image";
+import { StockBadge, StockBar } from "@/src/features/products/components/stock-level";
+import { useStock } from "@/src/features/products/hooks";
+import { formatCurrency, orderCode } from "@/src/shared/lib/format";
 
 export function DashboardScreen() {
-  const productsQuery = useQuery({
-    queryKey: ["products", "dashboard"],
-    queryFn: () => fetchProducts(1, 100, ""),
-  });
+  const now = useNow();
+  const products = useStock().data ?? [];
+  const orders = useOrders().data ?? [];
+  const action = useOrderAction();
 
-  const notificationsQuery = useQuery({
-    queryKey: ["notifications", "dashboard"],
-    queryFn: () => fetchNotifications(5),
-  });
-
-  const ordersQuery = useQuery({
-    queryKey: ["orders", "dashboard"],
-    queryFn: () => fetchOrders(1, 100),
-  });
-
-  const orders = ordersQuery.data?.data ?? [];
-  const confirmed = orders.filter((order) => order.status === "RESERVED").length;
-  const rejected = orders.filter((order) => ["CANCELLED", "EXPIRED", "PAYMENT_FAILED"].includes(order.status)).length;
-  const recentNotifications = notificationsQuery.data ?? [];
-  const transitions = buildNotificationTransitions(recentNotifications);
+  const available = products.reduce((sum, item) => sum + item.available, 0);
+  const reserved = products.reduce((sum, item) => sum + item.reserved, 0);
+  const value = products.reduce((sum, item) => sum + (item.available + item.reserved) * (item.price ?? 0), 0);
+  const restock = products.filter(({ level }) => level !== "ok").sort((a, b) => a.available - b.available);
+  const held = orders
+    .filter(({ status }) => status === "RESERVED")
+    .sort((a, b) => Date.parse(a.reservedUntil ?? "") - Date.parse(b.reservedUntil ?? ""));
+  const pending = orders.filter(({ status }) => status === "PENDING").length;
 
   return (
-    <section>
-      <h2>Vista general</h2>
-      <p className="subtitle">Resumen operativo de productos, órdenes y eventos.</p>
+    <>
+      <header className="page-head">
+        <h1>Resumen</h1>
+      </header>
 
-      <div className="kpi-grid">
-        <article className="kpi-card">
-          <h3>Total productos</h3>
-          <strong>{productsQuery.data?.pagination?.count ?? 0}</strong>
-        </article>
-        <article className="kpi-card">
-          <h3>Ordenes reservadas</h3>
-          <strong>{confirmed}</strong>
-        </article>
-        <article className="kpi-card">
-          <h3>Ordenes canceladas/expiradas</h3>
-          <strong>{rejected}</strong>
-        </article>
+      <section className="summary" aria-label="Estado del stock">
+        <div className="summary-main">
+          <p>Unidades en depósito</p>
+          <strong>{(available + reserved).toLocaleString("es-AR")}</strong>
+          <StockBar available={available} reserved={reserved} />
+          <ul className="legend">
+            <li><i className="free" /> {available} disponibles</li>
+            <li><i className="held" /> {reserved} reservadas por órdenes</li>
+          </ul>
+        </div>
+        <dl>
+          <div><dt>Valor del stock</dt><dd>{formatCurrency(value)}</dd></div>
+          <div><dt>Órdenes sin reservar</dt><dd>{pending}</dd></div>
+          <div><dt>Productos para reponer</dt><dd>{restock.length}</dd></div>
+        </dl>
+      </section>
+
+      <div className="columns">
+        <section className="card">
+          <div className="card-head">
+            <h2>Reservas activas</h2>
+            <Link href="/orders">Ver órdenes <ArrowRight aria-hidden="true" /></Link>
+          </div>
+          {held.length === 0 ? <p className="empty">Ninguna orden tiene stock reservado.</p> : null}
+          <ul className="rows">
+            {held.slice(0, 5).map((order) => (
+              <li key={order.id}>
+                <div className="grow">
+                  <small>{orderCode(order.id)}</small>
+                  <OrderItems order={order} products={products} />
+                </div>
+                {isOverdue(order.reservedUntil, now) ? (
+                  <button type="button" className="btn quiet small" disabled={action.isPending} onClick={() => action.mutate({ type: "expire", orderId: order.id })}>
+                    Liberar stock
+                  </button>
+                ) : (
+                  <ReservationClock until={order.reservedUntil} now={now} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card">
+          <div className="card-head">
+            <h2>Para reponer</h2>
+            <Link href="/products">Ver stock <ArrowRight aria-hidden="true" /></Link>
+          </div>
+          {restock.length === 0 ? <p className="empty">Todos los productos tienen stock suficiente.</p> : null}
+          <ul className="rows">
+            {restock.slice(0, 5).map((product) => (
+              <li key={product.id}>
+                <ProductImage sku={product.sku} className="mini" />
+                <div className="grow">
+                  <b>{product.name}</b>
+                  <small>{product.available === 0 ? "No quedan" : product.available === 1 ? "Queda 1" : `Quedan ${product.available}`}{product.reserved ? `, ${product.reserved} en reservas` : ""}</small>
+                </div>
+                <StockBadge level={product.level} />
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
-
-      <article className="panel-card">
-        <h3>Notificaciones recientes</h3>
-        {notificationsQuery.isLoading ? <p>Cargando...</p> : null}
-        <ul className="simple-list">
-          {recentNotifications.map((item) => (
-            <li key={item.id}>
-              <div>
-                <p>
-                  <strong>{getNotificationLabel(item.type)}</strong>
-                </p>
-                <p>
-                  {getNotificationDescription(
-                    item.type,
-                    item.payload,
-                    transitions.get(item.id),
-                  )}
-                </p>
-              </div>
-              <small>{new Date(item.createdAt).toLocaleString("es-AR")}</small>
-            </li>
-          ))}
-        </ul>
-      </article>
-    </section>
+    </>
   );
 }
-

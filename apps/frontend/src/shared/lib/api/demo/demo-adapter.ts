@@ -1,12 +1,12 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse } from "axios";
 import { DemoBackend } from "@/src/shared/lib/api/demo/demo-backend";
 
-const LATENCY_MS = 180;
+const LATENCY_MS = 60;
 
 let backend: DemoBackend | null = null;
 
 function getBackend() {
-  backend ??= new DemoBackend(typeof window === "undefined" ? null : window.sessionStorage);
+  backend ??= new DemoBackend(typeof window === "undefined" ? null : window.sessionStorage, Date.now, true);
   return backend;
 }
 

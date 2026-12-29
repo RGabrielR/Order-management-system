@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Minus, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { createOrder } from "@/src/features/orders/service/orders-service";
-import type { Order } from "@/src/features/orders/types/order.types";
-import { getOrderStatusLabel } from "@/src/features/orders/constants/order-status-labels";
-import { fetchProducts, getInventory } from "@/src/features/products/service/products-service";
-import { formatCurrency } from "@/src/shared/lib/format";
-import * as Dialog from "@radix-ui/react-dialog";
+import { ProductImage } from "@/src/features/products/components/product-image";
+import { StockBadge } from "@/src/features/products/components/stock-level";
+import { useStock } from "@/src/features/products/hooks";
+import { formatCurrency, orderCode } from "@/src/shared/lib/format";
 
 export function CreateOrderScreen() {
   const queryClient = useQueryClient();
@@ -16,154 +17,97 @@ export function CreateOrderScreen() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const productsQuery = useQuery({
-    queryKey: ["products", "order-form", search],
-    queryFn: async () => {
-      const response = await fetchProducts(1, 100, search);
-      const enriched = await Promise.all(
-        response.data.map(async (product) => {
-          try {
-            const inventory = await getInventory(product.id);
-            return { ...product, stockAvailable: inventory.stockAvailable };
-          } catch {
-            return { ...product, stockAvailable: 0 };
-          }
-        }),
-      );
-      return enriched;
-    },
-  });
+  // The full list keeps the cart intact while the search narrows what is shown.
+  const products = useStock().data ?? [];
+  const term = search.trim().toLowerCase();
+  const visible = products.filter(({ name, sku }) => `${name} ${sku}`.toLowerCase().includes(term));
+  const lines = products.filter(({ id }) => quantities[id] > 0).map((product) => ({ product, quantity: quantities[product.id] }));
+  const total = lines.reduce((sum, { product, quantity }) => sum + (product.price ?? 0) * quantity, 0);
 
-  const selectedItems = useMemo(
-    () =>
-      Object.entries(quantities)
-        .filter(([, quantity]) => quantity > 0)
-        .map(([productId, quantity]) => ({ productId, quantity })),
-    [quantities],
-  );
+  const setQuantity = (id: string, quantity: number, max: number) =>
+    setQuantities((previous) => ({ ...previous, [id]: Math.min(max, Math.max(0, Math.trunc(quantity) || 0)) }));
 
-  const selectedDetails = useMemo(() => {
-    const products = productsQuery.data ?? [];
-    return selectedItems
-      .map((item) => {
-        const product = products.find((candidate) => candidate.id === item.productId);
-        if (!product) {
-          return null;
-        }
-
-        const unitPrice = product.price ?? 0;
-        const subtotal = unitPrice * item.quantity;
-
-        return {
-          productId: item.productId,
-          name: product.name,
-          description: product.description || "Sin descripcion",
-          unitPrice,
-          quantity: item.quantity,
-          subtotal,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [productsQuery.data, selectedItems]);
-
-  const total = useMemo(() => {
-    const map = new Map((productsQuery.data ?? []).map((product) => [product.id, product.price ?? 0]));
-    return selectedItems.reduce((sum, item) => sum + (map.get(item.productId) ?? 0) * item.quantity, 0);
-  }, [productsQuery.data, selectedItems]);
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedItems.length) {
-        throw new Error("Selecciona al menos un producto");
-      }
-      return createOrder({ items: selectedItems });
-    },
-    onSuccess: (order: Order) => {
-      toast.success(`Orden creada con estado ${getOrderStatusLabel(order.status)}`);
+  const mutation = useMutation({
+    mutationFn: () => createOrder({ items: lines.map(({ product, quantity }) => ({ productId: product.id, quantity })) }),
+    onSuccess: (order) => {
+      toast.success(`Orden ${orderCode(order.id)} creada. Falta reservar el stock.`);
       setQuantities({});
       setConfirmOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "No se pudo crear la orden");
+      return queryClient.invalidateQueries();
     },
   });
 
-  return (
-    <section>
-      <h2>Crear orden</h2>
-      <p className="subtitle">Selecciona productos y confirma en modal antes de enviar.</p>
-
-      <div className="filter-row">
-        <input placeholder="Buscar producto" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
-
-      <div className="product-grid">
-        {(productsQuery.data ?? []).map((product) => (
-          <article key={product.id} className="product-card">
-            <small>{product.sku}</small>
-            <h3>{product.name}</h3>
-            <p>{formatCurrency(product.price)}</p>
-            <p>Disponible: {product.stockAvailable}</p>
-            <input
-              type="number"
-              min="0"
-              max={product.stockAvailable}
-              value={quantities[product.id] ?? 0}
-              onChange={(event) =>
-                setQuantities((prev) => ({
-                  ...prev,
-                  [product.id]: Number(event.target.value),
-                }))
-              }
-            />
-          </article>
+  const summary = (
+    <>
+      <ul className="cart">
+        {lines.map(({ product, quantity }) => (
+          <li key={product.id}>
+            <ProductImage sku={product.sku} className="mini" />
+            <span className="grow">{quantity} × {product.name}</span>
+            <b>{formatCurrency((product.price ?? 0) * quantity)}</b>
+          </li>
         ))}
-      </div>
+      </ul>
+      <p className="cart-total"><span>Total</span><b>{formatCurrency(total)}</b></p>
+    </>
+  );
 
-      <div className="checkout-row">
-        <p>
-          Items seleccionados: {selectedItems.length} | Total estimado: <strong>{formatCurrency(total)}</strong>
-        </p>
+  return (
+    <>
+      <header className="page-head"><h1>Nueva orden</h1></header>
 
-        <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <Dialog.Trigger asChild>
-            <button type="button" disabled={!selectedItems.length}>
-              Confirmar orden
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="dialog-overlay" />
-            <Dialog.Content className="dialog-content">
-              <Dialog.Title>Confirmar creacion de orden</Dialog.Title>
-              <Dialog.Description>Se enviara la orden con {selectedItems.length} item(s).</Dialog.Description>
-              <ul className="simple-list">
-                {selectedDetails.map((item) => (
-                  <li key={item.productId}>
-                    <div>
-                      <p>
-                        <strong>{item.name}</strong>
-                      </p>
-                      <p>{item.description}</p>
-                      <p>
-                        {formatCurrency(item.unitPrice)} x {item.quantity} ={" "}
-                        <strong>{formatCurrency(item.subtotal)}</strong>
-                      </p>
+      <div className="order-builder">
+        <div>
+          <label className="search">
+            <Search aria-hidden="true" />
+            <input type="search" aria-label="Buscar producto" placeholder="Buscar producto" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <ul className="catalog">
+            {visible.map((product) => {
+              const quantity = quantities[product.id] ?? 0;
+              return (
+                <li key={product.id} className={product.level === "out" ? "sold-out" : ""}>
+                  <ProductImage sku={product.sku} />
+                  <h2>{product.name}</h2>
+                  <p><b>{formatCurrency(product.price)}</b></p>
+                  {product.level === "ok" ? <small>{product.available} disponibles</small> : product.level === "low" ? <small className="low-text">Quedan {product.available}</small> : <StockBadge level="out" />}
+                  {product.level === "out" ? null : (
+                    <div className="stepper">
+                      <button type="button" aria-label={`Quitar ${product.name}`} disabled={!quantity} onClick={() => setQuantity(product.id, quantity - 1, product.available)}><Minus aria-hidden="true" /></button>
+                      <input type="number" min="0" max={product.available} aria-label={`Cantidad de ${product.name}`} value={quantity} onChange={(event) => setQuantity(product.id, Number(event.target.value), product.available)} />
+                      <button type="button" aria-label={`Sumar ${product.name}`} disabled={quantity >= product.available} onClick={() => setQuantity(product.id, quantity + 1, product.available)}><Plus aria-hidden="true" /></button>
                     </div>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Total final: <strong>{formatCurrency(total)}</strong>
-              </p>
-              <button type="button" onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
-                {createMutation.isPending ? "Enviando..." : "Enviar orden"}
-              </button>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <aside className={`card cart-card ${lines.length ? "" : "is-empty"}`}>
+          <h2>Tu orden</h2>
+          {lines.length ? summary : <p className="empty">Elegí productos para armar la orden.</p>}
+          <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+            <Dialog.Trigger asChild>
+              <button type="button" className="btn" disabled={!lines.length}>Confirmar orden</button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="overlay" />
+              <Dialog.Content className="dialog">
+                <Dialog.Title>Confirmar la orden</Dialog.Title>
+                <Dialog.Description>El stock se aparta recién cuando la reservás desde Órdenes.</Dialog.Description>
+                {summary}
+                <div className="dialog-actions">
+                  <Dialog.Close asChild><button type="button" className="btn quiet">Volver</button></Dialog.Close>
+                  <button type="button" className="btn" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+                    {mutation.isPending ? "Enviando…" : "Enviar orden"}
+                  </button>
+                </div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </aside>
       </div>
-    </section>
+    </>
   );
 }
-

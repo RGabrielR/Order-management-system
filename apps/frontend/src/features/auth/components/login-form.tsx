@@ -9,12 +9,11 @@ import { useRouter } from "next/navigation";
 import { login, me } from "@/src/features/auth/service/auth-service";
 import { useAuth } from "@/src/features/auth/context/use-auth";
 import { toast } from "sonner";
-import { isDemoMode } from "@/src/shared/lib/api/demo/demo-mode";
 import { sessionStore } from "@/src/shared/session/session-store";
 
 const loginSchema = z.object({
-  username: z.string().min(3, "Minimo 3 caracteres"),
-  password: z.string().min(6, "Minimo 6 caracteres"),
+  username: z.string().min(3, "Mínimo 3 caracteres"),
+  password: z.string().min(6, "Mínimo 6 caracteres"),
 });
 
 type LoginSchema = z.infer<typeof loginSchema>;
@@ -47,7 +46,7 @@ export function LoginForm() {
     },
     onSuccess: ({ loginData, user }) => {
       setSession(loginData.accessToken, user);
-      toast.success("Sesion iniciada");
+      toast.success("Sesión iniciada");
       router.replace(nextPath);
     },
   });
@@ -61,29 +60,10 @@ export function LoginForm() {
     }
   });
 
-  if (isDemoMode) {
-    return (
-      <div className="panel-form">
-        <h1>Midas Commerce OMS</h1>
-        <p>
-          Gestión de órdenes con reserva de stock e idempotencia. Es una demo: funciona en tu
-          navegador, con datos de ejemplo que solo ves vos.
-        </p>
-        <button
-          type="button"
-          disabled={authMutation.isPending}
-          onClick={() => authMutation.mutate({ username: "invitado", password: "demo-session" })}
-        >
-          {authMutation.isPending ? "Entrando..." : "Entrar a la demo"}
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <form className="panel-form" onSubmit={onSubmit}>
-      <h1>Iniciar sesion</h1>
-      <p>Ingresa con tu usuario para administrar catalogo, inventario y ordenes.</p>
+    <form className="card form login" onSubmit={onSubmit}>
+      <h1>Iniciar sesión</h1>
+      <p>Ingresá para administrar catálogo, stock y órdenes.</p>
 
       <label>
         Usuario
@@ -92,12 +72,12 @@ export function LoginForm() {
       </label>
 
       <label>
-        Contrasena
+        Contraseña
         <input type="password" placeholder="******" {...form.register("password")} />
         <span className="field-error">{form.formState.errors.password?.message}</span>
       </label>
 
-      <button type="submit" disabled={submitting || authMutation.isPending}>
+      <button type="submit" className="btn" disabled={submitting || authMutation.isPending}>
         {submitting || authMutation.isPending ? "Ingresando..." : "Entrar"}
       </button>
     </form>

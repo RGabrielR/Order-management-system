@@ -1,4 +1,5 @@
 import { NotificationType } from "@/src/features/notifications/types/notification.types";
+import { orderCode } from "@/src/shared/lib/format";
 import { getOrderStatusLabel } from "@/src/features/orders/constants/order-status-labels";
 
 type NotificationPayload = {
@@ -23,10 +24,10 @@ export function getNotificationDescription(
   },
 ) {
   const parsed = asPayload(payload);
-  const orderId = parsed.orderId ? `Orden ${parsed.orderId}` : "La orden";
+  const orderId = parsed.orderId ? `La orden ${orderCode(parsed.orderId)}` : "La orden";
 
   if (type === NotificationType.ORDER_CREATED) {
-    return `${orderId} fue creada. Quedo pendiente de reserva de stock.`;
+    return `${orderId} fue creada. Quedó pendiente de reserva de stock.`;
   }
 
   if (type === NotificationType.ORDER_STATUS_CHANGED) {
@@ -34,20 +35,20 @@ export function getNotificationDescription(
     const previousStatus = transition?.previousStatus;
 
     if (previousStatus && status) {
-      return `${orderId} cambio de ${getOrderStatusLabel(previousStatus)} a ${getOrderStatusLabel(status)}.`;
+      return `${orderId} cambió de ${getOrderStatusLabel(previousStatus)} a ${getOrderStatusLabel(status)}.`;
     }
 
     if (status === "RESERVED") {
-      return `${orderId} fue reservada. El inventario quedo comprometido para esta compra.`;
+      return `${orderId} fue reservada. El inventario quedó comprometido para esta compra.`;
     }
 
     if (status === "CANCELLED" || status === "EXPIRED") {
-      return `${orderId} cambio a ${getOrderStatusLabel(status).toLowerCase()}. El stock reservado fue liberado.`;
+      return `${orderId} cambió a ${getOrderStatusLabel(status).toLowerCase()}. El stock reservado fue liberado.`;
     }
 
-    return `${orderId} cambio a estado ${getOrderStatusLabel(status)}.`;
+    return `${orderId} cambió a estado ${getOrderStatusLabel(status)}.`;
   }
 
-  return "Se registro una notificacion del sistema.";
+  return "Se registró una notificación del sistema.";
 }
 
