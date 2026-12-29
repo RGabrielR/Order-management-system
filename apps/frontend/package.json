@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev -p 3001",
     "build": "next build",
+    "build:demo": "NEXT_PUBLIC_DEMO_MODE=true next build",
+    "deploy:demo": "npm run build:demo && npx wrangler@4 deploy",
     "start": "next start -p 3001",
     "lint": "eslint .",
     "test": "vitest run"

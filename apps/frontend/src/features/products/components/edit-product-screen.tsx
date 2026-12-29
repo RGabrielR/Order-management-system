@@ -30,14 +30,12 @@ export function EditProductScreen({ productId }: EditProductScreenProps) {
     queryKey: ["product", productId],
     queryFn: async () => {
       const product = await fetchProductById(productId);
-      let stockAvailable = 0;
-      try {
-        const inventory = await getInventory(productId);
-        stockAvailable = inventory.stockAvailable;
-      } catch {
-        stockAvailable = 0;
-      }
-      return { product, stockAvailable };
+      const inventory = await getInventory(productId).catch(() => null);
+      return {
+        product,
+        stockAvailable: inventory?.stockAvailable ?? 0,
+        stockReserved: inventory?.stockReserved ?? 0,
+      };
     },
   });
 
@@ -71,7 +69,7 @@ export function EditProductScreen({ productId }: EditProductScreenProps) {
         description: form.description.trim() || undefined,
         price,
       });
-      await upsertInventory(productId, stockAvailable, 0);
+      await upsertInventory(productId, stockAvailable, productQuery.data?.stockReserved ?? 0);
     },
     onSuccess: () => {
       toast.success("Producto actualizado");

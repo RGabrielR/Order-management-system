@@ -9,8 +9,8 @@ export type CreateOrderPayload = {
   }[];
 };
 
-function idempotencyKey() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+export function idempotencyKey() {
+  return crypto.randomUUID();
 }
 
 export async function fetchOrders(page = 1, size = 20) {
@@ -20,10 +20,10 @@ export async function fetchOrders(page = 1, size = 20) {
   return data;
 }
 
-export async function createOrder(payload: CreateOrderPayload) {
+export async function createOrder(payload: CreateOrderPayload, key = idempotencyKey()) {
   const { data } = await apiClient.post<ApiResponse<Order>>("/orders", payload, {
     headers: {
-      "Idempotency-Key": idempotencyKey(),
+      "Idempotency-Key": key,
     },
   });
   return data.data;

@@ -8,6 +8,10 @@ instrumentation-client.ts
 # Common ignores
 node_modules/
 .next/
+out/
+.wrangler/
 .env*.local
 .DS_Store
 .env
+
+*.tsbuildinfo

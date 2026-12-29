@@ -121,7 +121,7 @@ export function ProductsScreen() {
                 onConfirm={(delta) => adjustMutation.mutate({ id: product.id, delta })}
               />
               <Link
-                href={`/products/${product.id}/edit`}
+                href={`/products/edit?id=${product.id}`}
                 className="secondary-btn link-btn"
               >
                 Editar

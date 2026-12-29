@@ -20,6 +20,15 @@ PORT=3001
 - `npm run start`: servir build
 - `npm run test`: pruebas con Vitest
 
+## Demo pública
+`npm run build:demo` genera en `out/` una versión estática que no necesita backend ni base de datos.
+
+- Las pantallas y los servicios son los mismos. Solo cambia el adaptador de Axios (`src/shared/lib/api/demo`), que responde con las mismas rutas, códigos y reglas que `apps/backend`.
+- Cada visitante tiene sus propios datos en `sessionStorage`. No hay credenciales que publicar ni cuotas que un bot pueda gastar.
+- La concurrencia real (Postgres, `UPDATE` condicional, outbox) está en `apps/backend`; en la demo esas reglas corren en un solo hilo.
+
+Publicar en Cloudflare: `CLOUDFLARE_ACCOUNT_ID=... npm run deploy:demo`.
+
 ## Arquitectura
 - `app/`: rutas y layouts livianos
 - `src/features/*`: dominios (`auth`, `products`, `orders`, `notifications`, `dashboard`)
