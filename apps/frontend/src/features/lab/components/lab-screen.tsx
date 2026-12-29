@@ -1,10 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createOrder, idempotencyKey, reserveOrder } from "@/src/features/orders/service/orders-service";
+import { cancelOrder, createOrder, idempotencyKey, reserveOrder } from "@/src/features/orders/service/orders-service";
 import {
-  adjustInventory,
   createProduct,
+  deleteProduct,
   getInventory,
   upsertInventory,
 } from "@/src/features/products/service/products-service";
@@ -26,6 +26,12 @@ async function createTestProduct(stock: number) {
   return product;
 }
 
+/** Leaves the warehouse as it was: cancels what the test created and removes its product. */
+async function cleanUp(productId: string, orderIds: Iterable<string>) {
+  await Promise.all(Array.from(orderIds, (id) => cancelOrder(id)));
+  await deleteProduct(productId);
+}
+
 async function runRetries() {
   const product = await createTestProduct(1);
   const key = idempotencyKey();
@@ -40,6 +46,7 @@ async function runRetries() {
     });
     ids.add(order.id);
   }
+  await cleanUp(product.id, ids);
   return { attempts, summary: `${RETRIES} envíos, ${ids.size} orden creada` };
 }
 
@@ -60,7 +67,7 @@ async function runRace() {
           : "error",
   }));
   const inventory = await getInventory(product.id);
-  if (inventory.stockAvailable > 0) await adjustInventory(product.id, -inventory.stockAvailable);
+  await cleanUp(product.id, orders.map(({ id }) => id));
   return {
     attempts,
     summary: `${inventory.stockReserved ?? 0} unidades reservadas, ${inventory.stockAvailable} disponibles`,
@@ -82,11 +89,11 @@ function Experiment({ title, description, action, run }: ExperimentProps) {
   });
 
   return (
-    <article className="panel-card lab-card">
-      <h3>{title}</h3>
+    <article className="card lab-card">
+      <h2>{title}</h2>
       <p>{description}</p>
-      <button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-        {mutation.isPending ? "Ejecutando..." : action}
+      <button type="button" className="btn" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+        {mutation.isPending ? "Ejecutando…" : action}
       </button>
       <div aria-live="polite">
         {mutation.data ? (
@@ -95,7 +102,7 @@ function Experiment({ title, description, action, run }: ExperimentProps) {
               {mutation.data.attempts.map((attempt) => (
                 <li key={attempt.label}>
                   <span>{attempt.label}</span>
-                  <span className={attempt.ok ? "stock in" : "stock out"}>{attempt.detail}</span>
+                  <span className={attempt.ok ? "badge ok" : "badge out"}>{attempt.detail}</span>
                 </li>
               ))}
             </ol>
@@ -109,9 +116,9 @@ function Experiment({ title, description, action, run }: ExperimentProps) {
 
 export function LabScreen() {
   return (
-    <section>
-      <h2>Pruebas de consistencia</h2>
-      <p className="subtitle">Dos fallas típicas de un sistema de órdenes, y cómo responde este.</p>
+    <>
+      <header className="page-head"><h1>Pruebas</h1></header>
+      <p className="lead">Dos fallas típicas de un sistema de órdenes. Provocalas y mirá cómo responde este.</p>
       <div className="lab-grid">
         <Experiment
           title="Reintentos"
@@ -126,6 +133,6 @@ export function LabScreen() {
           run={runRace}
         />
       </div>
-    </section>
+    </>
   );
 }

@@ -1,158 +1,75 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { ProductForm, type ProductFormValues } from "@/src/features/products/components/product-form";
+import { ProductImage } from "@/src/features/products/components/product-image";
 import {
+  adjustInventory,
   fetchProductById,
   getInventory,
   updateProduct,
   upsertInventory,
 } from "@/src/features/products/service/products-service";
 
-type EditProductScreenProps = {
-  productId: string;
-};
-
-export function EditProductScreen({ productId }: EditProductScreenProps) {
+export function EditProductScreen({ productId }: { productId: string }) {
   const router = useRouter();
-  const [form, setForm] = useState({
-    sku: "",
-    name: "",
-    description: "",
-    price: "",
-    stockAvailable: "",
-  });
+  const queryClient = useQueryClient();
 
-  const productQuery = useQuery({
+  const query = useQuery({
     queryKey: ["product", productId],
-    queryFn: async () => {
-      const product = await fetchProductById(productId);
-      const inventory = await getInventory(productId).catch(() => null);
-      return {
-        product,
-        stockAvailable: inventory?.stockAvailable ?? 0,
-        stockReserved: inventory?.stockReserved ?? 0,
-      };
-    },
+    gcTime: 0,
+    queryFn: async () => ({
+      product: await fetchProductById(productId),
+      inventory: await getInventory(productId).catch(() => null),
+    }),
   });
-
-  useEffect(() => {
-    if (!productQuery.data) {
-      return;
-    }
-
-    const { product, stockAvailable } = productQuery.data;
-    setForm({
-      sku: product.sku,
-      name: product.name,
-      description: product.description ?? "",
-      price: product.price?.toString() ?? "",
-      stockAvailable: stockAvailable.toString(),
-    });
-  }, [productQuery.data]);
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const price = form.price ? Number(form.price) : undefined;
-      const stockAvailable = Number(form.stockAvailable);
-
-      if (Number.isNaN(stockAvailable) || stockAvailable < 0) {
-        throw new Error("Stock invalido");
-      }
-
+    mutationFn: async (values: ProductFormValues) => {
       await updateProduct(productId, {
-        sku: form.sku.trim(),
-        name: form.name.trim(),
-        description: form.description.trim() || undefined,
-        price,
+        sku: values.sku.trim(),
+        name: values.name.trim(),
+        description: values.description.trim() || undefined,
+        price: values.price ? Number(values.price) : undefined,
       });
-      await upsertInventory(productId, stockAvailable, productQuery.data?.stockReserved ?? 0);
+      const inventory = query.data?.inventory;
+      const stock = Number(values.stockAvailable);
+      // A delta keeps any reservation made while this form was open.
+      if (!inventory) await upsertInventory(productId, stock);
+      else if (stock !== inventory.stockAvailable) await adjustInventory(productId, stock - inventory.stockAvailable);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Producto actualizado");
+      await queryClient.invalidateQueries({ queryKey: ["products"] });
       router.push("/products");
     },
   });
 
-  if (productQuery.isLoading) {
-    return <p>Cargando producto...</p>;
-  }
+  if (query.isError) return <p className="card empty">Ese producto no existe o fue eliminado.</p>;
+  if (!query.data) return null;
+  const { product, inventory } = query.data;
 
   return (
-    <section className="panel-card">
-      <h2>Editar producto</h2>
-      <p className="subtitle">Actualiza datos generales e inventario.</p>
-
-      <form
-        className="panel-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          mutation.mutate();
+    <>
+      <header className="page-head with-photo">
+        <ProductImage sku={product.sku} />
+        <h1>{product.name}</h1>
+      </header>
+      <ProductForm
+        initial={{
+          sku: product.sku,
+          name: product.name,
+          description: product.description ?? "",
+          price: product.price?.toString() ?? "",
+          stockAvailable: String(inventory?.stockAvailable ?? 0),
         }}
-      >
-        <label>
-          SKU
-          <input
-            value={form.sku}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, sku: event.target.value }))
-            }
-          />
-        </label>
-        <label>
-          Nombre
-          <input
-            value={form.name}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, name: event.target.value }))
-            }
-          />
-        </label>
-        <label>
-          Descripcion
-          <textarea
-            value={form.description}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, description: event.target.value }))
-            }
-          />
-        </label>
-        <label>
-          Precio
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={form.price}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, price: event.target.value }))
-            }
-          />
-        </label>
-        <label>
-          Stock disponible
-          <input
-            type="number"
-            min="0"
-            value={form.stockAvailable}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, stockAvailable: event.target.value }))
-            }
-          />
-        </label>
-        <div className="actions-row">
-          <button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Guardando..." : "Guardar cambios"}
-          </button>
-          <Link href="/products" className="secondary-btn link-btn">
-            Volver
-          </Link>
-        </div>
-      </form>
-    </section>
+        stockLabel="Stock disponible"
+        submitLabel="Guardar cambios"
+        isPending={mutation.isPending}
+        onSubmit={mutation.mutate}
+      />
+    </>
   );
 }
-

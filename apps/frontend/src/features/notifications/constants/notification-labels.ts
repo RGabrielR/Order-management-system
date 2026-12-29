@@ -2,10 +2,10 @@ import { NotificationType } from "@/src/features/notifications/types/notificatio
 
 export const notificationLabels: Record<NotificationType, string> = {
   [NotificationType.ORDER_CREATED]: "Orden creada",
-  [NotificationType.ORDER_STATUS_CHANGED]: "Estado de orden actualizado",
+  [NotificationType.ORDER_STATUS_CHANGED]: "Cambio de estado",
 };
 
 export function getNotificationLabel(type: NotificationType | string) {
-  return notificationLabels[type as NotificationType] ?? "Notificacion del sistema";
+  return notificationLabels[type as NotificationType] ?? "Notificación del sistema";
 }
 

@@ -16,7 +16,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [isLoading, pathname, router, user]);
 
   if (isLoading) {
-    return <div className="loading-shell">Cargando sesion...</div>;
+    return <div className="loading-shell" aria-busy="true" />;
   }
 
   if (!user) {

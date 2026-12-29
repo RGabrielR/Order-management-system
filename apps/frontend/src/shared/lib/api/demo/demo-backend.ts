@@ -8,7 +8,7 @@ import type { ApiErrorDetail, ApiPagination } from "@/src/shared/types/api.types
  * and status codes, so the UI cannot tell the two apart. State is per visitor.
  */
 
-const STORAGE_KEY = "oms_demo_state_v1";
+const STORAGE_KEY = "oms_demo_state_v2";
 const USER = { id: "demo-user", username: "invitado" };
 const RESERVATION_TTL_MS = 15 * 60 * 1000;
 /** Keeps the visitor's sessionStorage bounded. */
@@ -51,10 +51,29 @@ const badRequest = (es: string, en: string) => new DemoHttpError(400, "BAD_REQUE
 const SEED: [sku: string, name: string, description: string, price: number, stock: number][] = [
   ["AUD-001", "Auriculares inalámbricos", "Cancelación de ruido y 30 h de batería.", 189999, 24],
   ["NBK-014", "Notebook 14\"", "16 GB de RAM y 512 GB de almacenamiento.", 1499999, 8],
-  ["CAF-220", "Cafetera de cápsulas", "Calienta en 25 segundos.", 159999, 15],
-  ["BIC-029", "Bicicleta rodado 29", "Cuadro de aluminio, 21 velocidades.", 629999, 3],
-  ["ZAP-042", "Zapatillas de running", "Suela con amortiguación.", 134999, 40],
-  ["TV-055", "Smart TV 55\"", "Panel 4K con HDR.", 899999, 0],
+  ["TEC-087", "Teclado inalámbrico", "Bajo perfil, recargable por USB-C.", 94999, 31],
+  ["REL-040", "Reloj inteligente", "Ritmo cardíaco y 7 días de batería.", 219999, 12],
+  ["MOC-018", "Mochila urbana", "20 litros, con bolsillo para notebook.", 89999, 46],
+  ["ZAP-042", "Zapatillas urbanas", "Suela de goma y capellada de cuero.", 134999, 5],
+  ["BIC-028", "Bicicleta de ruta", "Cuadro de acero, rodado 28.", 629999, 3],
+  ["LAM-011", "Lámpara de pie", "Metal gris, cabezal orientable.", 78999, 17],
+  ["SIL-203", "Silla giratoria", "Tapizada, con base de madera.", 249999, 9],
+  ["BAN-065", "Banqueta de madera", "65 cm de alto, apilable.", 57999, 0],
+  ["TAZ-330", "Taza de cerámica", "330 ml, apta para microondas.", 12999, 88],
+  ["PLA-009", "Suculenta en maceta", "Maceta de cerámica de 9 cm.", 15999, 4],
+];
+
+type SeedOrder = { minutesAgo: number; items: [sku: string, quantity: number][]; end?: "reserve" | "cancel" };
+
+/** Recent activity, so the demo opens on a warehouse that is already working. */
+const SEED_ORDERS: SeedOrder[] = [
+  { minutesAgo: 190, items: [["TAZ-330", 12]], end: "cancel" },
+  { minutesAgo: 95, items: [["SIL-203", 2], ["LAM-011", 1]], end: "cancel" },
+  { minutesAgo: 21, items: [["ZAP-042", 2]], end: "reserve" },
+  { minutesAgo: 11, items: [["NBK-014", 3], ["MOC-018", 3]], end: "reserve" },
+  { minutesAgo: 6, items: [["AUD-001", 6]], end: "reserve" },
+  { minutesAgo: 3, items: [["BIC-028", 1]], end: "reserve" },
+  { minutesAgo: 1, items: [["TEC-087", 4], ["REL-040", 1]] },
 ];
 
 function envelope(status: number, message: string, data: unknown, pagination?: ApiPagination): DemoResponse {
@@ -63,17 +82,27 @@ function envelope(status: number, message: string, data: unknown, pagination?: A
 
 export class DemoBackend {
   private state: DemoState;
+  /** Set only while seeding, to date the sample orders in the past. */
+  private backdate = 0;
 
   constructor(
     private readonly storage: StateStorage | null = null,
-    private readonly now: () => number = Date.now,
+    private readonly clock: () => number = Date.now,
+    private readonly withActivity = false,
   ) {
-    this.state = this.load() ?? this.seed();
+    const saved = this.load();
+    this.state = saved ?? this.seed();
+    if (!saved) this.seedActivity();
+  }
+
+  private now() {
+    return this.clock() - this.backdate;
   }
 
   reset() {
     this.storage?.removeItem(STORAGE_KEY);
     this.state = this.seed();
+    this.seedActivity();
   }
 
   handle(request: DemoRequest): DemoResponse {
@@ -386,6 +415,20 @@ export class DemoBackend {
       };
     }
     return state;
+  }
+
+  private seedActivity() {
+    if (!this.withActivity) return;
+    const idBySku = new Map(this.state.products.map((product) => [product.sku, product.id]));
+    for (const { minutesAgo, items, end } of SEED_ORDERS) {
+      this.backdate = minutesAgo * 60_000;
+      const order = this.createOrder({
+        items: items.map(([sku, quantity]) => ({ productId: idBySku.get(sku), quantity })),
+      });
+      if (end) this.reserve(order.id);
+      if (end === "cancel") this.close(order.id, "CANCELLED");
+    }
+    this.backdate = 0;
   }
 
   private load(): DemoState | null {

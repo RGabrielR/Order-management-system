@@ -1,4 +1,4 @@
-# Midas Commerce FRONT
+# Order Management System: frontend
 
 Frontend Next.js (App Router) para Mini OMS.
 

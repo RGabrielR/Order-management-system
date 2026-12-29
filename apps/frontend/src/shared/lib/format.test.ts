@@ -5,8 +5,8 @@ describe("formatCurrency", () => {
     expect(formatCurrency(10)).toContain("10");
   });
 
-  it("returns hyphen for undefined", () => {
-    expect(formatCurrency(undefined)).toBe("-");
+  it("says when there is no price", () => {
+    expect(formatCurrency(undefined)).toBe("Sin precio");
   });
 });
 
